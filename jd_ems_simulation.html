@@ -1,0 +1,1701 @@
+<!-- ========================================
+    JOHN DEERE EPM FIELD SIMULATION
+    A real-time agricultural equipment simulator showing the impact of 
+    Electronic Management Systems (EPM) on fertilizer/seed application efficiency
+    ======================================== -->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>John Deere EPM Field Simulation</title>
+  <!-- ========== CSS STYLING SECTION ==========
+     Defines the visual appearance of the entire UI using:
+     - CSS variables for consistent John Deere branding colors
+     - Grid layouts for responsive 4-panel dashboard design
+     - Custom styles for charts, buttons, badges, and interactive elements
+     ========================================== -->
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+    /* ===== GLOBAL RESET & CSS VARIABLES =====
+   - Sets up CSS custom properties for consistent John Deere branding
+   - Removes default margins/padding from all elements
+   - Defines color palette: green (primary), yellow (accent), dark theme colors
+   ========================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --jd-green: #367C2B;
+      /* Primary John Deere green color */
+      --jd-yellow: #FFDE00;
+      /* John Deere signature yellow accent */
+      --jd-dark: #1a1a1a;
+      /* Dark background for panels */
+      --jd-panel: #111;
+      /* Darker panel background */
+      --jd-border: #2a2a2a;
+      /* Subtle border color */
+      --jd-text: #e8e8e0;
+      /* Primary text color */
+      --jd-muted: #888;
+      /* Muted/secondary text */
+      --jd-ems-on: #4ade80;
+      /* Green indicator when EMS is active */
+      --jd-ems-off: #f87171;
+      /* Red indicator when EMS is off */
+      --jd-accent: #FFDE00;
+      /* Accent color */
+      --font: 'IBM Plex Sans', sans-serif;
+      /* Main font family */
+      --mono: 'IBM Plex Mono', monospace;
+      /* Monospace font for numbers */
+    }
+
+    /* ===== FULL-PAGE LAYOUT ===== 
+   Sets up fullscreen viewport with no scrollbars */
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* ===== BODY STYLING ===== 
+   Dark theme background, applies default text color and font */
+    body {
+      background: #0d0d0d;
+      color: var(--jd-text);
+      font-family: var(--font);
+      font-size: 13px;
+    }
+
+    /* ===== ROOT CONTAINER ===== 
+   Main grid layout: header (48px) on top, content area (1fr) below */
+    .sim-root {
+      width: 100%;
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 48px 1fr;
+    }
+
+    /* ===== TOP HEADER BAR ===== 
+   Green header with John Deere logo, title, EPM toggle, and control buttons */
+    .header {
+      background: var(--jd-green);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* ===== JOHN DEERE LOGO BADGE ===== 
+   Small "JD" badge with yellow background and green text */
+    .jd-logo {
+      background: var(--jd-yellow);
+      color: var(--jd-green);
+      font-weight: 600;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      letter-spacing: .5px;
+    }
+
+    /* ===== HEADER TITLE ===== 
+   Main title text displayed in header */
+    .header-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: #fff;
+      letter-spacing: .3px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* ===== EPM TOGGLE SECTION ===== 
+   Container for EMS on/off switch with label and status indicator */
+    .ems-toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 20px;
+      padding: 4px 12px 4px 8px;
+    }
+
+    .ems-label {
+      font-size: 12px;
+      color: #cfe8cc;
+      font-weight: 500;
+    }
+
+    /* ===== TOGGLE SWITCH STYLING ===== 
+   Custom checkbox styled as iOS-style toggle switch */
+    .toggle {
+      position: relative;
+      width: 38px;
+      height: 20px;
+    }
+
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider-track {
+      position: absolute;
+      inset: 0;
+      background: #555;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background .3s;
+    }
+
+    .toggle input:checked+.slider-track {
+      background: var(--jd-yellow);
+    }
+
+    .slider-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform .3s;
+      pointer-events: none;
+    }
+
+    .toggle input:checked~.slider-thumb {
+      transform: translateX(18px);
+    }
+
+    /* ===== EMS STATUS TEXT ===== 
+   Displays "ON" or "OFF" next to toggle */
+    .ems-status {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .5px;
+      min-width: 24px;
+    }
+
+    .ems-on {
+      color: var(--jd-yellow);
+    }
+
+    .ems-off {
+      color: #aaa;
+    }
+
+    /* ===== SIMULATION CONTROL BUTTONS ===== 
+   Restart and Play/Pause buttons */
+    .sim-btn {
+      background: rgba(255, 255, 255, 0.15);
+      border: none;
+      color: #fff;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background .2s;
+    }
+
+    .sim-btn:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .sim-btn.active {
+      background: var(--jd-yellow);
+      color: var(--jd-green);
+    }
+
+    /* ===== 4-PANEL GRID LAYOUT ===== 
+   Main content area divided into 4 panels (2x2 grid):
+   Top-left: Terrain & Tractor view
+   Top-right: Voltage/Alternator output chart
+   Bottom-left: Application Rate chart
+   Bottom-right: Cost Analysis
+   ========================================= */
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      gap: 1px;
+      background: #1a1a1a;
+      overflow: hidden;
+    }
+
+    .panel {
+      background: #0f0f0f;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ===== PANEL HEADER ===== 
+   Top bar of each panel with title and badge/status indicator */
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px 6px;
+      border-bottom: 1px solid var(--jd-border);
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      color: var(--jd-yellow);
+    }
+
+    /* ===== PANEL BADGES ===== 
+   Status indicators displayed next to panel titles (e.g., "48.0 V", "SLOPE: 0°") */
+    .panel-badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-weight: 500;
+      letter-spacing: .3px;
+      font-family: var(--mono);
+    }
+
+    /* ===== BADGE COLOR VARIANTS ===== 
+   Color-coded badges for different status types */
+    .badge-green {
+      background: rgba(74, 222, 128, 0.12);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.3);
+    }
+
+    .badge-red {
+      background: rgba(248, 113, 113, 0.12);
+      color: #f87171;
+      border: 1px solid rgba(248, 113, 113, 0.3);
+    }
+
+    .badge-yellow {
+      background: rgba(255, 222, 0, 0.12);
+      color: var(--jd-yellow);
+      border: 1px solid rgba(255, 222, 0, 0.3);
+    }
+
+    .badge-gray {
+      background: rgba(150, 150, 150, 0.1);
+      color: #aaa;
+      border: 1px solid rgba(150, 150, 150, 0.2);
+    }
+
+    /* ===== CANVAS CONTAINERS ===== 
+   Flex containers that hold the canvas elements for terrain, charts, etc. */
+    .terrain-canvas-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    /* ===== STATS BAR ===== 
+   Bottom section of Terrain panel showing Speed, RPM, Angle, Distance, Engine Load */
+    .stats-bar {
+      display: flex;
+      gap: 0;
+      border-top: 1px solid var(--jd-border);
+      flex-shrink: 0;
+    }
+
+    .stat {
+      flex: 1;
+      padding: 6px 10px;
+      border-right: 1px solid var(--jd-border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat:last-child {
+      border-right: none;
+    }
+
+    .stat-lbl {
+      font-size: 9px;
+      color: var(--jd-muted);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    /* ===== STAT VALUES WITH COLOR CODING ===== 
+   Display numerical values with color indicators (green = good, yellow = caution, red = warning) */
+    .stat-val {
+      font-size: 14px;
+      font-weight: 500;
+      font-family: var(--mono);
+      color: var(--jd-text);
+    }
+
+    .stat-val.green {
+      color: #4ade80;
+    }
+
+    .stat-val.yellow {
+      color: var(--jd-yellow);
+    }
+
+    .stat-val.red {
+      color: #f87171;
+    }
+
+    /* ===== MODE BUTTONS ===== 
+   Selection buttons in Cost Analysis panel (Seed / Fertilizer) */
+    .mode-bar {
+      display: flex;
+      gap: 8px;
+      padding: 6px 14px;
+      border-bottom: 1px solid var(--jd-border);
+      flex-shrink: 0;
+    }
+
+    .mode-btn {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 3px;
+      border: 1px solid var(--jd-border);
+      background: transparent;
+      color: var(--jd-muted);
+      cursor: pointer;
+      transition: all .2s;
+      font-family: var(--font);
+      letter-spacing: .3px;
+    }
+
+    .mode-btn.active {
+      background: var(--jd-yellow);
+      color: #111;
+      border-color: var(--jd-yellow);
+    }
+
+    /* ===== CHART CONTAINER ===== 
+   Container for Chart.js graphs with padding and flex layout */
+    .chart-wrap {
+      flex: 1;
+      position: relative;
+      padding: 4px 8px 4px;
+    }
+
+    /* ===== LEGEND ===== 
+   Legend showing what each line represents in the charts */
+    .legend-row {
+      display: flex;
+      gap: 14px;
+      padding: 0 14px 6px;
+      flex-shrink: 0;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      color: var(--jd-muted);
+    }
+
+    .legend-dot {
+      width: 20px;
+      height: 2px;
+      border-radius: 1px;
+    }
+
+    /* ===== COST CARDS ===== 
+   Grid layout for "Without EPM" and "With EPM" cost comparison boxes */
+    .cost-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 8px 12px;
+      flex-shrink: 0;
+    }
+
+    .cost-card {
+      background: #161616;
+      border: 1px solid var(--jd-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .cost-card-lbl {
+      font-size: 9px;
+      color: var(--jd-muted);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin-bottom: 2px;
+    }
+
+    .cost-card-val {
+      font-size: 18px;
+      font-weight: 500;
+      font-family: var(--mono);
+    }
+
+    .cost-card-sub {
+      font-size: 10px;
+      color: #777;
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+
+    .cost-ems-on {
+      color: #4ade80;
+    }
+
+    .cost-ems-off {
+      color: #f87171;
+    }
+
+    /* ===== SAVINGS SECTION ===== 
+   Shows real-time savings and projected savings over 1000 hectares */
+    .savings-bar {
+      margin: 0 12px 8px;
+      background: #161616;
+      border: 1px solid var(--jd-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .savings-lbl {
+      font-size: 9px;
+      color: var(--jd-muted);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin-bottom: 4px;
+    }
+
+    .savings-val {
+      font-size: 22px;
+      font-weight: 600;
+      font-family: var(--mono);
+      color: var(--jd-yellow);
+    }
+
+    .savings-proj {
+      font-size: 10px;
+      color: #666;
+      margin-top: 2px;
+    }
+
+    .savings-proj span {
+      color: var(--jd-yellow);
+      font-weight: 500;
+    }
+
+    /* ===== PROGRESS INDICATOR ===== 
+   Visual progress bar showing savings ratio */
+    .progress-track {
+      height: 4px;
+      background: #222;
+      border-radius: 2px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--jd-green), var(--jd-yellow));
+      border-radius: 2px;
+      transition: width .1s;
+    }
+
+    .chart-wrap-cost {
+      flex: 1;
+      position: relative;
+      padding: 4px 8px;
+    }
+
+    .result-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(5px);
+      z-index: 20;
+      padding: 24px;
+    }
+
+    .result-modal.show {
+      display: grid;
+    }
+
+    .modal-card {
+      width: min(720px, 94vw);
+      background: #101510;
+      border: 1px solid rgba(255, 222, 0, 0.28);
+      border-radius: 8px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      background: linear-gradient(90deg, var(--jd-green), #245d1e);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .modal-kicker {
+      color: var(--jd-yellow);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .modal-badge {
+      background: var(--jd-yellow);
+      color: var(--jd-green);
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .modal-body {
+      padding: 18px 20px 20px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .summary-card {
+      background: #161616;
+      border: 1px solid var(--jd-border);
+      border-radius: 6px;
+      padding: 12px;
+    }
+
+    .summary-card h3 {
+      font-size: 11px;
+      color: var(--jd-yellow);
+      text-transform: uppercase;
+      letter-spacing: .7px;
+      margin-bottom: 10px;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 5px 0;
+      color: #aaa;
+      font-size: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .summary-row:first-of-type {
+      border-top: none;
+    }
+
+    .summary-row strong {
+      color: var(--jd-text);
+      font-family: var(--mono);
+      font-weight: 500;
+    }
+
+    .summary-total {
+      background: rgba(255, 222, 0, 0.08);
+      border: 1px solid rgba(255, 222, 0, 0.22);
+      border-radius: 6px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .summary-total span {
+      display: block;
+      color: #888;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .7px;
+      margin-bottom: 4px;
+    }
+
+    .summary-total strong {
+      color: var(--jd-yellow);
+      font-size: 22px;
+      font-family: var(--mono);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .modal-reset {
+      background: var(--jd-yellow);
+      color: var(--jd-green);
+      border: none;
+      border-radius: 5px;
+      padding: 9px 14px;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .modal-reset:hover {
+      filter: brightness(1.06);
+    }
+
+    .speed-select {
+      background: #111;
+      color: #aaa;
+      border: 1px solid var(--jd-border);
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-family: var(--font);
+      font-size: 11px;
+      margin-left: 8px;
+      cursor: pointer;
+      outline: none;
+    }
+    .speed-select:focus {
+      border-color: var(--jd-green);
+    }
+
+    .modal-charts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-chart-wrap {
+      background: #161616;
+      border: 1px solid var(--jd-border);
+      border-radius: 6px;
+      padding: 10px;
+      height: 180px;
+      position: relative;
+    }
+
+    .terrain-canvas-wrap {
+      width: 100%;
+      flex: 1;
+      position: relative;
+    }
+
+    @media (max-width: 720px) {
+
+      .summary-grid,
+      .summary-total {
+        grid-template-columns: 1fr;
+      }
+
+      .modal-head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ========== HTML STRUCTURE ==========
+     Main container with:
+     1. Header bar (green) with logo, title, EPM toggle, and controls
+     2. 4-panel grid layout showing terrain, voltage, application rate, and cost analysis
+     ========================================= -->
+  <div class="sim-root">
+    <!-- ===== HEADER ===== 
+       Green top bar with: JD logo, title, EPM toggle switch, Restart and Play/Pause buttons -->
+    <div class="header">
+      <div class="header-left">
+        <div class="jd-logo">JD</div>
+        <div class="header-title">EPM Field Simulation — Fertilizer &amp; Seed</div>
+      </div>
+      <!-- ===== RIGHT CONTROLS ===== 
+         EPM toggle (with ON/OFF indicator), Restart button, Play/Pause button -->
+      <div class="header-right">
+        <div class="ems-toggle-wrap">
+          <span class="ems-label">EPM</span>
+          <label class="toggle">
+            <input type="checkbox" id="ems-switch" checked>
+            <div class="slider-track"></div>
+            <div class="slider-thumb"></div>
+          </label>
+          <select id="sim-speed-select" class="speed-select">
+            <option value="1.2">1x</option>
+            <option value="2.4">2x</option>
+            <option value="4.8">4x</option>
+            <option value="12.0">10x</option>
+          </select>
+          <span class="ems-status ems-on" id="ems-status-txt">ON</span>
+        </div>
+        <button class="sim-btn" id="restart-btn">↺ Restart</button>
+        <button class="sim-btn active" id="run-btn">⏸ Pause</button>
+      </div>
+    </div>
+    <!-- ===== 4-PANEL GRID ===== 
+       2x2 grid containing: Terrain (TL), Voltage (TR), Application Rate (BL), Cost Analysis (BR) -->
+    <div class="panels">
+      <!-- ===== PANEL 1: TERRAIN & TRACTOR (Top-Left) ===== 
+         Shows animated terrain profile with tractor position, slope angle compass, and statistics -->
+      <div class="panel terrain-panel">
+        <div class="panel-header">
+          <span class="panel-title">As-Applied Coverage Map</span>
+        </div>
+        <!-- Canvas where coverage map is drawn -->
+        <div class="coverage-wrap" style="position:relative; width:100%; flex:1; display:flex;">
+          <canvas id="coverage-canvas" style="position:absolute; top:0; left:0; width:100%; height:100%;"></canvas>
+          <canvas id="tractor-overlay-canvas" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;"></canvas>
+          
+          <div style="position:absolute; top:4px; left:0; width:50%; text-align:center; color:#fff; font-size:9px; font-family:var(--font); z-index:2;">WITH EPM</div>
+          <div style="position:absolute; top:4px; left:50%; width:50%; text-align:center; color:#fff; font-size:9px; font-family:var(--font); z-index:2;">WITHOUT EPM</div>
+          <div style="position:absolute; top:0; left:50%; width:1px; height:100%; background:#2a2a2a; z-index:3;"></div>
+          
+          <!-- Tank bars -->
+          <div style="position:absolute; top:0; left:0; width:6px; height:100%; background:#111; z-index:3;">
+            <div id="tank-ems" style="position:absolute; bottom:0; left:0; width:100%; height:0%; background:#4ade80;"></div>
+          </div>
+          <div style="position:absolute; top:0; left:50%; width:6px; height:100%; background:#111; z-index:3; margin-left:1px;">
+            <div id="tank-noems" style="position:absolute; bottom:0; left:0; width:100%; height:0%; background:#f87171;"></div>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:10px; font-family:'IBM Plex Mono', monospace; color:#aaa; padding: 4px 8px;">
+          <div id="cons-ems">EPM: 0.00 kg</div>
+          <div id="cons-noems">NO EPM: 0.00 kg</div>
+        </div>
+        <!-- Statistics bar showing Speed, RPM, Angle, Distance, Engine Load -->
+        <div class="stats-bar">
+          <div class="stat">
+            <div class="stat-lbl">Speed</div>
+            <div class="stat-val yellow" id="s-speed">0.0 km/h</div>
+          </div>
+          <div class="stat">
+            <div class="stat-lbl">RPM</div>
+            <div class="stat-val" id="s-rpm">2200</div>
+          </div>
+          <div class="stat">
+            <div class="stat-lbl">Angle</div>
+            <div class="stat-val" id="s-angle">0°</div>
+          </div>
+          <div class="stat">
+            <div class="stat-lbl">Distance</div>
+            <div class="stat-val" id="s-dist">0 m</div>
+          </div>
+          <div class="stat">
+            <div class="stat-lbl">Engine Load</div>
+            <div class="stat-val" id="s-load">65%</div>
+          </div>
+        </div>
+      </div>
+      <!-- ===== PANEL 2: VOLTAGE CHART (Top-Right) ===== 
+         Compares alternator output voltage between EPM ON (stable) and EPM OFF (fluctuating based on slope) -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Voltage — Alternator Output</span>
+          <span class="panel-badge" id="volt-badge"
+            style="background:rgba(74,222,128,0.12);color:#4ade80;border:1px solid rgba(74,222,128,0.3)">48.0 V</span>
+        </div>
+        <!-- Legend explaining which line is EPM Active (green) vs Without EPM (red) -->
+        <div class="legend-row">
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#4ade80"></div> EPM Active
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#f87171"></div> Without EPM
+          </div>
+        </div>
+        <!-- Chart.js canvas for voltage data -->
+        <div class="chart-wrap"><canvas id="volt-canvas"></canvas></div>
+      </div>
+      <!-- ===== PANEL 3: APPLICATION RATE (Bottom-Left) ===== 
+         Shows the active product usage comparison selected in Cost Analysis -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Product Usage Over Time</span>
+          <span class="panel-badge badge-yellow" id="rate-badge">SEED KG</span>
+        </div>
+        <!-- Legend for active product comparison -->
+        <div class="legend-row" style="padding-top:4px">
+          <div class="legend-item">
+            <div class="legend-dot" id="rate-dot-ems" style="background:#4ade80"></div> <span id="rate-legend-ems">Seed
+              with EPM</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" id="rate-dot-noems" style="background:#f87171"></div> <span
+              id="rate-legend-noems">Seed without EPM</span>
+          </div>
+        </div>
+        <!-- Chart.js canvas for application rate data -->
+        <div class="chart-wrap"><canvas id="rate-canvas"></canvas></div>
+      </div>
+      <!-- ===== PANEL 4: COST ANALYSIS (Bottom-Right) ===== 
+         Shows cost comparison: material costs (EPM ON vs OFF) and savings including agronomic penalties -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Cost Analysis</span>
+          <span class="panel-badge badge-green" id="eff-badge">EFF 100%</span>
+        </div>
+        <!-- Product mode switch controlling the cost and usage comparison charts -->
+        <div class="mode-bar">
+          <button class="mode-btn active" id="cost-mode-seed">Seed</button>
+          <button class="mode-btn" id="cost-mode-fert">Fertilizer</button>
+        </div>
+        <!-- Two cards showing cost comparison -->
+        <div class="cost-grid">
+          <div class="cost-card">
+            <div class="cost-card-lbl">Without EPM</div>
+            <div class="cost-card-val cost-ems-off" id="cost-no">$0.00</div>
+            <div class="cost-card-sub" id="amount-no">0.00 kg</div>
+          </div>
+          <div class="cost-card">
+            <div class="cost-card-lbl">With EPM</div>
+            <div class="cost-card-val cost-ems-on" id="cost-yes">$0.00</div>
+            <div class="cost-card-sub" id="amount-yes">0.00 kg</div>
+          </div>
+        </div>
+        <!-- Real-time savings and projected savings over 1000 hectares -->
+        <div class="savings-bar" style="padding: 10px; background: #161616; border: 1px solid var(--jd-border); border-radius: 6px; margin-bottom: 14px;">
+          <div style="margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #2a2a2a;">
+            <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:4px;">
+              <strong style="color:#aaa;">SEED</strong>
+              <span>With EPM: <span id="rt-seed-yes" class="cost-ems-on">$0.00</span> | Without EPM: <span id="rt-seed-no" class="cost-ems-off">$0.00</span> | Saved: <strong id="rt-seed-saved" style="color:#4ade80;">$0.00</strong></span>
+            </div>
+            <div class="savings-proj" id="proj-seed">Projected seed savings over 1,000 ha (est. 30% slope): $0</div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:4px;">
+              <strong style="color:#aaa;">FERT</strong>
+              <span>With EPM: <span id="rt-fert-yes" class="cost-ems-on">$0.00</span> | Without EPM: <span id="rt-fert-no" class="cost-ems-off">$0.00</span> | Saved: <strong id="rt-fert-saved" style="color:#4ade80;">$0.00</strong></span>
+            </div>
+            <div class="savings-proj" id="proj-fert">Projected fert savings over 1,000 ha (est. 30% slope): $0</div>
+          </div>
+          <div style="font-size: 9px; color: #666; margin-top: 8px; font-family: var(--font); text-align:right;">1 tractor covers ~1,000 ha/season · payback in 1–2 seasons</div>
+        </div>
+        <!-- Chart.js canvas for cost accumulation data -->
+        <div class="chart-wrap-cost"><canvas id="cost-canvas"></canvas></div>
+      </div>
+      <!-- ===== PANEL 5: SERPENTINE TERRAIN VISUALIZER ===== -->
+      <div class="panel terrain-panel" style="grid-column: 1 / -1; max-height: 220px;">
+      <div class="panel-header">
+        <span class="panel-title">Terrain Side-View (Serpentine)</span>
+        <span class="panel-badge" id="pass-indicator" style="background:#111; color:#FFDE00; border:1px solid #FFDE00;">PASS 1/6</span>
+      </div>
+      <div class="terrain-canvas-wrap"><canvas id="terrain-canvas"></canvas></div>
+      <div class="stats-bar">
+        <div class="stat"><div class="stat-lbl">Speed</div><div class="stat-val yellow" id="t-speed">0.0 km/h</div></div>
+        <div class="stat"><div class="stat-lbl">RPM</div><div class="stat-val" id="t-rpm">2200</div></div>
+        <div class="stat"><div class="stat-lbl">Angle</div><div class="stat-val" id="t-angle">0°</div></div>
+        <div class="stat"><div class="stat-lbl">Distance</div><div class="stat-val" id="t-dist">0 m</div></div>
+        <div class="stat"><div class="stat-lbl">Engine Load</div><div class="stat-val" id="t-load">65%</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-modal" id="result-modal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker">Final diagnostic report</div>
+          <div class="modal-title" id="modal-title">EPM Field Run Complete</div>
+        </div>
+        <div class="modal-badge">600 m</div>
+      </div>
+      <div class="modal-body">
+        <div class="summary-grid">
+          <div class="summary-card">
+            <h3>Seed</h3>
+            <div class="summary-row"><span>With EPM used</span><strong id="modal-seed-ems">0.00 kg</strong></div>
+            <div class="summary-row"><span>Without EPM used</span><strong id="modal-seed-noems">0.00 kg</strong></div>
+            <div class="summary-row"><span>With EPM cost</span><strong id="modal-seed-cost-ems">$0.00</strong></div>
+            <div class="summary-row"><span>Without EPM cost</span><strong id="modal-seed-cost-noems">$0.00</strong>
+            </div>
+          </div>
+          <div class="summary-card">
+            <h3>Fertilizer</h3>
+            <div class="summary-row"><span>With EPM used</span><strong id="modal-fert-ems">0.00 L</strong></div>
+            <div class="summary-row"><span>Without EPM used</span><strong id="modal-fert-noems">0.00 L</strong></div>
+            <div class="summary-row"><span>With EPM cost</span><strong id="modal-fert-cost-ems">$0.00</strong></div>
+            <div class="summary-row"><span>Without EPM cost</span><strong id="modal-fert-cost-noems">$0.00</strong>
+            </div>
+          </div>
+        </div>
+        <div class="summary-total" style="display:block;">
+          <div style="display:flex; justify-content:space-between; font-size: 13px; color: #aaa; margin-bottom: 4px;">
+            <span>Seed savings</span><strong id="modal-seed-savings">$0.00</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size: 13px; color: #aaa; margin-bottom: 8px; border-bottom: 1px solid #2a2a2a; padding-bottom: 8px;">
+            <span>Fertilizer savings</span><strong id="modal-fert-savings">$0.00</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size: 18px; color: #FFDE00; font-weight: bold; margin-bottom: 4px;">
+            <span>Total combined</span><strong id="modal-total-savings">$0.00</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size: 11px; color: #aaa; margin-top: 8px; border-top: 1px solid #2a2a2a; padding-top: 8px;">
+            <span>Projected Seed Savings (1,000 ha)</span><strong id="modal-proj-seed-savings">$0</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size: 11px; color: #aaa; margin-top: 4px;">
+            <span>Projected Fert Savings (1,000 ha)</span><strong id="modal-proj-fert-savings">$0</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size: 13px; color: #aaa; margin-top: 4px;">
+            <span>Total Projected (est. 30% sloped terrain)</span><strong id="modal-proj-savings">$0</strong>
+          </div>
+        </div>
+        <div style="font-size: 11px; color: #666; text-align: right; margin-top: -6px; margin-bottom: 12px; font-family: var(--font);">1 tractor covers ~1,000 ha/season · payback in 1–2 seasons</div>
+        <div class="modal-charts-grid">
+          <div class="modal-chart-wrap"><canvas id="modal-cost-canvas"></canvas></div>
+        </div>
+        <div class="modal-actions">
+          <button class="modal-reset" id="modal-reset-btn">↺ Reset &amp; Run Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== JAVASCRIPT SECTION ========== 
+     Loads Chart.js library and simulation logic -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script>
+    /* ========== SIMULATION CONSTANTS ==========
+       Physical and economic parameters:
+       - TOTAL_DIST: Field length (600m)
+       - BASE_SPEED: Speed on flat terrain (8.5 km/h)
+       - NOMINAL_V: System voltage when EMS is active (48V)
+       - DROP_PCT: Voltage drop percentage due to slope (30%)
+       - SEED_TARGET, FERT_TARGET: Target application rates (kg/ha)
+       - SEED_PRICE, FERT_PRICE: Cost per unit
+       - SIM_AREA_HA: Simulated area size (10 hectares)
+       - PROJ_HA: Projection scale for savings estimate (1000 hectares)
+       ========================================= */
+    const TOTAL_DIST = 600, BASE_SPEED = 8.5, NOMINAL_V = 48, DROP_PCT = 0.38, MAX_ANGLE = 12, SEED_TARGET = 80, FERT_TARGET = 200, SEED_PRICE = 3.5, FERT_PRICE = 0.85, SLOPE_DENSITY = 0.30, PROJ_HA = 1000;
+
+    /* ========== TERRAIN PROFILE ==========
+       Array of terrain segments with slope angles
+       Each segment has: start distance, end distance, angle in degrees
+       Positive angles = uphill, Negative angles = downhill
+       ========================================= */
+    const TERRAIN = [{ start: 0, end: 80, angle: 0 }, { start: 80, end: 160, angle: 8 }, { start: 160, end: 240, angle: 0 }, { start: 240, end: 310, angle: -5 }, { start: 310, end: 380, angle: 0 }, { start: 380, end: 460, angle: 12 }, { start: 460, end: 530, angle: 0 }, { start: 530, end: 600, angle: -4 }];
+
+    /* ===== HELPER: Get slope angle at a given distance ===== */
+    function getAngle(d) { for (const s of TERRAIN) if (d >= s.start && d < s.end) return s.angle; return 0; }
+
+    /* ===== HELPER: Calculate speed based on slope angle ===== 
+       Steeper slopes = slower speed (formula: BASE_SPEED - |angle| * 0.28) */
+    function speedFromAngle(a) { return Math.max(3.5, BASE_SPEED - Math.abs(a) * 0.28); }
+
+    /* ===== HELPER: Convert speed and load to engine RPM ===== 
+       Linear relationship with load compensation: RPM = 1800 + (speed/BASE_SPEED) * 700 + load_factor */
+    function rpmFromSpeed(s, load) { return Math.round(1800 + (s / BASE_SPEED) * 700 + (load - 55) * 15); }
+
+    /* ===== HELPER: Calculate voltage output without EPM =====
+       Voltage drops when tractor climbs (voltage = NOMINAL_V * (1 - (|angle|/MAX_ANGLE) * DROP_PCT))
+       This simulates power drain from the climb */
+    function voltNoEMS(angle) { return NOMINAL_V * (1 - (Math.abs(angle) / MAX_ANGLE) * DROP_PCT); }
+
+    /* ===== HELPER: Calculate application rate from voltage =====
+       When voltage drops, application metering becomes inaccurate
+       rate = target * (actual_voltage / NOMINAL_V) */
+    function rateFromVolt(v, t) { return t * (v / NOMINAL_V); }
+
+    /* ========== SIMULATION STATE VARIABLES ==========
+       - emsOn: Boolean flag for EMS system state
+       - running: Is simulation currently playing?
+       - dist: Current distance traveled (0-600m)
+       - activeCostMode: Display and analysis mode (seed or fertilizer)
+       - lastTime: Tracks time for frame calculations
+       - MAX_PTS: Maximum data points to keep in charts (120 for scrolling effect)
+       ========================================= */
+    let emsOn = true, running = true, dist = 0, lastTime = null, simSpeed = 1.2;
+    let activeCostMode = 'seed';
+    const MAX_PTS = 120;
+
+    /* ===== EMS BUFFER DYNAMICS =====
+       Simulates capacitor/battery transient droop at slope transitions.
+       - prevAngle: tracks last slope to detect transitions
+       - emsTransient: magnitude of the initial voltage droop (V)
+       - emsTransientTime: elapsed time since last slope change (s)
+       - EMS_TAU: time constant for exponential recovery (~0.45s → settles in ~1.5s) 
+       - EMS_DROOP_PCT: initial droop as fraction of NOMINAL_V (~4%) */
+    let prevAngle = 0, emsTransient = 0, emsTransientTime = 0;
+    const EMS_TAU = 1.4, EMS_DROOP_PCT = 0.04;
+
+    /* ========== DATA ARRAYS FOR CHARTS ==========
+       Stores history of measurements for each chart
+       voltData: Voltage readings (EMS vs no-EMS)
+       rateData: Cumulative material usage for seed and fertilizer
+       costData: Product-specific cumulative costs, with and without EPM
+       ========================================= */
+    const voltData = { ems: [], noems: [], labels: [] };
+    const rateData = { seed_ems: [], seed_noems: [], fert_ems: [], fert_noems: [], labels: [] };
+    const costData = { seed_ems: [], seed_noems: [], fert_ems: [], fert_noems: [], labels: [] };
+
+    let modalCharts = [];
+
+    /* ===== COST ACCUMULATORS ===== 
+       Tracks total costs over simulation run
+       Includes material costs + agronomic penalties for misapplication */
+    let cumulCostSeedEMS = 0, cumulCostSeedNoEMS = 0, cumulSeedEMS_kg = 0, cumulSeedNoEMS_kg = 0;
+    let cumulCostFertEMS = 0, cumulCostFertNoEMS = 0, cumulFertEMS_L = 0, cumulFertNoEMS_L = 0;
+    let cumulAreaHa = 0;
+
+    /* ===== HELPER: Create a Chart.js line chart =====
+       Params: canvas ID, dataset array, Y-axis min/max
+       Returns configured chart instance */
+    function mkChart(id, datasets, yMin, yMax) {
+      const ctx = document.getElementById(id).getContext('2d');
+      return new Chart(ctx, { type: 'line', data: { labels: [], datasets }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { min: yMin, max: yMax, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#666', font: { family: 'IBM Plex Mono', size: 10 }, maxTicksLimit: 5 }, title: { display: false, text: '', color: '#777', font: { family: 'IBM Plex Mono', size: 10 } }, border: { color: '#2a2a2a' } } }, elements: { point: { radius: 0 } } } });
+    }
+
+    /* ===== INITIALIZE CHARTS =====
+       voltChart: Two lines (red=no-EMS, green=EMS active), Y range 28-52V
+       rateChart: Two dynamic product usage lines, with and without EPM
+       costChart: Two dynamic product cost lines, with and without EPM */
+    const voltChart = mkChart('volt-canvas', [{ data: [], borderColor: '#f87171', borderWidth: 1.5, borderDash: [4, 3], tension: 0.3, fill: false }, { data: [], borderColor: '#4ade80', borderWidth: 2, tension: 0.3, fill: false }], 28, 52);
+    const rateChart = mkChart('rate-canvas', [{ data: [], label: 'Seed without EPM', borderColor: '#f87171', borderWidth: 1.5, borderDash: [4, 3], tension: 0.3, fill: false }, { data: [], label: 'Seed with EPM', borderColor: '#4ade80', borderWidth: 2, tension: 0.3, fill: false }], 0, 1);
+    const costChart = mkChart('cost-canvas', [{ data: [], borderColor: '#f87171', borderWidth: 1.5, tension: 0.3, fill: { target: 'origin', above: 'rgba(248,113,113,0.07)' } }, { data: [], borderColor: '#4ade80', borderWidth: 1.5, tension: 0.3, fill: { target: 'origin', above: 'rgba(74,222,128,0.07)' } }], 0, null);
+
+    /* ===== HELPER: Push value to array with max length limit =====
+       Keeps only the last 'max' entries (for scrolling effect in charts) */
+    function pushData(arr, v, max) { arr.push(v); if (arr.length > max) arr.shift(); }
+
+    function money(v) { return '$' + v.toFixed(2); }
+    function wholeMoney(v) { return '$' + Math.round(v).toLocaleString(); }
+    function usage(v, unit) { return v.toFixed(2) + ' ' + unit; }
+    function maxForChart(values, fallback) {
+      const max = Math.max(fallback, ...values.filter(Number.isFinite));
+      return max <= 0 ? fallback : max * 1.15;
+    }
+
+    function activeModeSnapshot() {
+      if (activeCostMode === 'seed') {
+        return {
+          label: 'Seed',
+          unit: 'kg',
+          badge: 'SEED KG',
+          rateTitle: 'Seed usage (kg)',
+          costNo: cumulCostSeedNoEMS,
+          costYes: cumulCostSeedEMS,
+          amountNo: cumulSeedNoEMS_kg,
+          amountYes: cumulSeedEMS_kg,
+          rateNo: rateData.seed_noems,
+          rateYes: rateData.seed_ems,
+          costNoData: costData.seed_noems,
+          costYesData: costData.seed_ems,
+          accent: '#FFDE00'
+        };
+      }
+      return {
+        label: 'Fertilizer',
+        unit: 'L',
+        badge: 'FERT L',
+        rateTitle: 'Fertilizer usage (L)',
+        costNo: cumulCostFertNoEMS,
+        costYes: cumulCostFertEMS,
+        amountNo: cumulFertNoEMS_L,
+        amountYes: cumulFertEMS_L,
+        rateNo: rateData.fert_noems,
+        rateYes: rateData.fert_ems,
+        costNoData: costData.fert_noems,
+        costYesData: costData.fert_ems,
+        accent: '#60a5fa'
+      };
+    }
+
+    function updateModeDisplay() {
+      const s = activeModeSnapshot();
+      const savings = Math.max(0, s.costNo - s.costYes);
+      const projSavings = cumulAreaHa > 0 ? (savings / cumulAreaHa) * PROJ_HA * SLOPE_DENSITY : 0;
+      const labels = rateData.labels.length ? rateData.labels : costData.labels;
+
+      document.getElementById('rate-badge').textContent = s.badge;
+      document.getElementById('rate-legend-ems').textContent = s.label + ' with EPM';
+      document.getElementById('rate-legend-noems').textContent = s.label + ' without EPM';
+      document.getElementById('rate-dot-ems').style.background = s.accent;
+      document.getElementById('rate-dot-noems').style.background = '#f87171';
+
+      rateChart.data.labels = labels;
+      rateChart.data.datasets[0].label = s.label + ' without EPM';
+      rateChart.data.datasets[0].data = s.rateNo;
+      rateChart.data.datasets[0].borderColor = '#f87171';
+      rateChart.data.datasets[1].label = s.label + ' with EPM';
+      rateChart.data.datasets[1].data = s.rateYes;
+      rateChart.data.datasets[1].borderColor = s.accent;
+      rateChart.options.scales.y.title.display = true;
+      rateChart.options.scales.y.title.text = s.rateTitle;
+      rateChart.options.scales.y.max = maxForChart([...s.rateNo, ...s.rateYes], activeCostMode === 'seed' ? 1 : 2);
+
+      costChart.data.labels = labels;
+      costChart.data.datasets[0].label = s.label + ' without EPM';
+      costChart.data.datasets[0].data = s.costNoData;
+      costChart.data.datasets[1].label = s.label + ' with EPM';
+      costChart.data.datasets[1].data = s.costYesData;
+      costChart.options.scales.y.title.display = true;
+      costChart.options.scales.y.title.text = s.label + ' cost ($)';
+      costChart.options.scales.y.max = maxForChart([...s.costNoData, ...s.costYesData], 1);
+
+      document.getElementById('cost-no').textContent = money(s.costNo);
+      document.getElementById('cost-yes').textContent = money(s.costYes);
+      document.getElementById('amount-no').textContent = usage(s.amountNo, s.unit);
+      document.getElementById('amount-yes').textContent = usage(s.amountYes, s.unit);
+      
+      const seedSaved = Math.max(0, cumulCostSeedNoEMS - cumulCostSeedEMS);
+      const fertSaved = Math.max(0, cumulCostFertNoEMS - cumulCostFertEMS);
+      
+      document.getElementById('rt-seed-yes').textContent = money(cumulCostSeedEMS);
+      document.getElementById('rt-seed-no').textContent = money(cumulCostSeedNoEMS);
+      document.getElementById('rt-seed-saved').textContent = money(seedSaved);
+      document.getElementById('proj-seed').textContent = 'Projected seed savings over 1,000 ha (est. 30% slope): ' + wholeMoney(cumulAreaHa > 0 ? (seedSaved / cumulAreaHa) * PROJ_HA * SLOPE_DENSITY : 0);
+      
+      document.getElementById('rt-fert-yes').textContent = money(cumulCostFertEMS);
+      document.getElementById('rt-fert-no').textContent = money(cumulCostFertNoEMS);
+      document.getElementById('rt-fert-saved').textContent = money(fertSaved);
+      document.getElementById('proj-fert').textContent = 'Projected fert savings over 1,000 ha (est. 30% slope): ' + wholeMoney(cumulAreaHa > 0 ? (fertSaved / cumulAreaHa) * PROJ_HA * SLOPE_DENSITY : 0);
+
+      rateChart.update('none');
+      costChart.update('none');
+    }
+
+    function combinedSavings() {
+      const withEMS = cumulCostSeedEMS + cumulCostFertEMS;
+      const withoutEMS = cumulCostSeedNoEMS + cumulCostFertNoEMS;
+      return Math.max(0, withoutEMS - withEMS);
+    }
+
+    function projectedSavings(totalSavings) {
+      return cumulAreaHa > 0 ? (totalSavings / cumulAreaHa) * PROJ_HA * SLOPE_DENSITY : 0;
+    }
+
+    function resetSimulation() {
+      dist = 0;
+      lastTime = null;
+      running = true;
+      cumulCostSeedEMS = 0; cumulCostSeedNoEMS = 0; cumulSeedEMS_kg = 0; cumulSeedNoEMS_kg = 0;
+      cumulCostFertEMS = 0; cumulCostFertNoEMS = 0; cumulFertEMS_L = 0; cumulFertNoEMS_L = 0;
+      cumulAreaHa = 0;
+      prevAngle = 0; emsTransient = 0; emsTransientTime = 0;
+      ['ems', 'noems', 'labels'].forEach(k => voltData[k] = []);
+      ['seed_ems', 'seed_noems', 'fert_ems', 'fert_noems', 'labels'].forEach(k => rateData[k] = []);
+      ['seed_ems', 'seed_noems', 'fert_ems', 'fert_noems', 'labels'].forEach(k => costData[k] = []);
+      document.getElementById('result-modal').classList.remove('show');
+      document.getElementById('result-modal').setAttribute('aria-hidden', 'true');
+      document.getElementById('run-btn').classList.add('active');
+      document.getElementById('run-btn').textContent = '⏸ Pause';
+      voltChart.data.labels = []; voltChart.data.datasets.forEach(d => d.data = []);
+      
+      const cov = document.getElementById('coverage-canvas');
+      if (cov) cov.getContext('2d').clearRect(0, 0, cov.width, cov.height);
+      const tr = document.getElementById('tractor-overlay-canvas');
+      if (tr) tr.getContext('2d').clearRect(0, 0, tr.width, tr.height);
+      const terr = document.getElementById('terrain-canvas');
+      if (terr) terr.getContext('2d').clearRect(0, 0, terr.width, terr.height);
+      
+      document.getElementById('pass-indicator').textContent = 'PASS 1/6';
+      window.turningFlagged = false;
+      window.turningFlashUntil = 0;
+      
+      modalCharts.forEach(c => c.destroy());
+      modalCharts = [];
+      updateModeDisplay();
+    }
+
+    function showResultsModal() {
+      const totalSavings = combinedSavings();
+      document.getElementById('modal-seed-ems').textContent = usage(cumulSeedEMS_kg, 'kg');
+      document.getElementById('modal-seed-noems').textContent = usage(cumulSeedNoEMS_kg, 'kg');
+      document.getElementById('modal-seed-cost-ems').textContent = money(cumulCostSeedEMS);
+      document.getElementById('modal-seed-cost-noems').textContent = money(cumulCostSeedNoEMS);
+      document.getElementById('modal-fert-ems').textContent = usage(cumulFertEMS_L, 'L');
+      document.getElementById('modal-fert-noems').textContent = usage(cumulFertNoEMS_L, 'L');
+      document.getElementById('modal-fert-cost-ems').textContent = money(cumulCostFertEMS);
+      document.getElementById('modal-fert-cost-noems').textContent = money(cumulCostFertNoEMS);
+      const seedSaved = Math.max(0, cumulCostSeedNoEMS - cumulCostSeedEMS);
+      const fertSaved = Math.max(0, cumulCostFertNoEMS - cumulCostFertEMS);
+      document.getElementById('modal-seed-savings').textContent = money(seedSaved);
+      document.getElementById('modal-fert-savings').textContent = money(fertSaved);
+      document.getElementById('modal-total-savings').textContent = money(totalSavings);
+      
+      document.getElementById('modal-proj-seed-savings').textContent = wholeMoney(projectedSavings(seedSaved));
+      document.getElementById('modal-proj-fert-savings').textContent = wholeMoney(projectedSavings(fertSaved));
+      document.getElementById('modal-proj-savings').textContent = wholeMoney(projectedSavings(totalSavings));
+      
+      /* Display modal FIRST so Chart.js can correctly calculate canvas dimensions */
+      document.getElementById('result-modal').classList.add('show');
+      document.getElementById('result-modal').setAttribute('aria-hidden', 'false');
+      
+      modalCharts.forEach(c => c.destroy());
+      modalCharts = [];
+
+      const mCostCtx = document.getElementById('modal-cost-canvas').getContext('2d');
+      const mCost = new Chart(mCostCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Seed EPM', 'Seed No-EPM', 'Fert EPM', 'Fert No-EPM'],
+          datasets: [{
+            data: [cumulCostSeedEMS, cumulCostSeedNoEMS, cumulCostFertEMS, cumulCostFertNoEMS],
+            backgroundColor: ['#4ade80', '#f87171', '#4ade80', '#f87171']
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, title: { display: true, text: 'Final Costs ($)', color: '#aaa', font: { family: 'IBM Plex Mono', size: 11 } } },
+          scales: { x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#666', font: { family: 'IBM Plex Mono', size: 10 } } }, y: { ticks: { color: '#aaa', font: { family: 'IBM Plex Sans', size: 10 } } } }
+        }
+      });
+      modalCharts.push(mCost);
+    }
+
+    /* ===== HELPER: Draw coverage map and tractor on canvases ===== */
+    function drawCoverage(ctxCov, ctxTr, w, h, d, dtEff, speed, seedNoEMS) {
+      if (!running) return;
+      
+      /* Clear ONLY tractor overlay each frame */
+      ctxTr.clearRect(0, 0, w, h);
+      
+      const passLength = 100;
+      const passIndex = Math.floor(d / passLength);
+      const posInPass = d % passLength;
+      const isReverse = passIndex % 2 === 1;
+      
+      /* Calculate strip height and positions */
+      const passes = 6;
+      const stripH = h / passes;
+      const yCenter = (passIndex + 0.5) * stripH;
+      
+      /* 8px headland gap */
+      const headlandGap = 8;
+      const drawH = stripH - headlandGap;
+      const yDraw = yCenter - drawH / 2;
+      
+      const isHeadland = (posInPass < 3 || posInPass > 97);
+      
+      /* Calculate width to paint this frame */
+      const paintW = Math.max(1, (speed * dtEff / passLength) * (w / 2));
+      const xPct = isReverse ? 1 - (posInPass / passLength) : (posInPass / passLength);
+      
+      /* Draw left half (WITH EPM) */
+      const xLeft = xPct * (w / 2);
+      ctxCov.fillStyle = isHeadland ? '#1a1a1a' : '#367C2B';
+      const drawXLeft = isReverse ? xLeft - paintW : xLeft;
+      ctxCov.fillRect(drawXLeft, yDraw, paintW, drawH);
+      
+      /* Draw right half (WITHOUT EPM) */
+      let noEmsColor = '#1a1a1a';
+      if (!isHeadland) {
+        const eff = seedNoEMS / SEED_TARGET;
+        if (eff >= 0.95 && eff <= 1.05) noEmsColor = '#367C2B';
+        else if (eff > 1.05) noEmsColor = '#1a4a1a';
+        else if (eff >= 0.80) noEmsColor = '#7ab648';
+        else if (eff >= 0.65) noEmsColor = '#c8a227';
+        else noEmsColor = '#8B1A1A';
+      }
+      const xRight = (w / 2) + (xPct * (w / 2));
+      const drawXRight = isReverse ? xRight - paintW : xRight;
+      ctxCov.fillStyle = noEmsColor;
+      ctxCov.fillRect(drawXRight, yDraw, paintW, drawH);
+      
+      /* Draw tractor icons on overlay */
+      const drawTractor = (x, y, reverse) => {
+        ctxTr.save();
+        ctxTr.translate(x, y);
+        if (reverse) ctxTr.scale(-1, 1);
+        ctxTr.fillStyle = '#367C2B';
+        ctxTr.fillRect(-6, -4, 12, 8);
+        ctxTr.fillStyle = '#fbbf24';
+        ctxTr.fillRect(-2, -2, 4, 4);
+        ctxTr.restore();
+      };
+      
+      drawTractor(xLeft, yCenter, isReverse);
+      drawTractor(xRight, yCenter, isReverse);
+    }
+
+    /* ===== HELPER: Draw Serpentine Terrain ===== */
+    function buildTerrainPoints(w, h, passIndex, isReverse) {
+      const pts = [], groundY = h * 0.72;
+      const passStart = passIndex * 100;
+      for (let i = 0; i <= 100; i++) {
+        let d = passStart + i; 
+        const seg = TERRAIN.find(s => d >= s.start && d < s.end) || TERRAIN[TERRAIN.length - 1];
+        const within = (d - seg.start) / (seg.end - seg.start);
+        const slopeH = (seg.end - seg.start) * Math.sin(seg.angle * Math.PI / 180) * 0.7;
+        let x = (i / 100) * w;
+        if (isReverse) x = w - x;
+        pts.push({ x: x, y: groundY - within * slopeH });
+      }
+      pts.sort((a,b) => a.x - b.x);
+      return pts;
+    }
+
+    function drawTerrain(ctx, w, h, angle, passIndex, isReverse, posInPass) {
+      ctx.clearRect(0, 0, w, h);
+      const sky = ctx.createLinearGradient(0, 0, 0, h * 0.6);
+      sky.addColorStop(0, '#0a1208'); sky.addColorStop(1, '#111');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h * 0.75);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)'; ctx.lineWidth = 1;
+      for (let y = 0; y < h; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      const pts = buildTerrainPoints(w, h, passIndex, isReverse);
+      ctx.beginPath(); ctx.moveTo(0, h); pts.forEach(p => ctx.lineTo(p.x, p.y)); ctx.lineTo(w, h); ctx.closePath();
+      const grd = ctx.createLinearGradient(0, 0, 0, h);
+      grd.addColorStop(0, '#2d4a1f'); grd.addColorStop(0.3, '#1e3214'); grd.addColorStop(1, '#0d1a08');
+      ctx.fillStyle = grd; ctx.fill();
+
+      ctx.beginPath(); ctx.strokeStyle = '#4a7a30'; ctx.lineWidth = 2;
+      pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)); ctx.stroke();
+
+      TERRAIN.forEach(seg => {
+        if (Math.abs(seg.angle) > 0 && seg.end > passIndex*100 && seg.start < (passIndex+1)*100) {
+          const midD = Math.max(seg.start, passIndex*100) + Math.min(seg.end - Math.max(seg.start, passIndex*100), 100)/2;
+          const pct = (midD - passIndex*100) / 100;
+          let xPct = pct;
+          if (isReverse) xPct = 1 - pct;
+          const pt = pts[Math.floor(xPct * 100)];
+          if (pt) {
+            ctx.font = '500 10px IBM Plex Mono';
+            ctx.fillStyle = seg.angle > 10 ? '#f87171' : seg.angle > 5 ? '#fbbf24' : '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.fillText(seg.angle > 0 ? `▲ ${seg.angle}°` : `▼ ${Math.abs(seg.angle)}°`, pt.x, pt.y - 10);
+          }
+        }
+      });
+
+      const xPct = isReverse ? 1 - (posInPass/100) : (posInPass/100);
+      const tp = pts[Math.min(Math.floor(xPct * 100), pts.length - 2)];
+      const tp2 = pts[Math.min(Math.floor(xPct * 100) + 1, pts.length - 1)];
+      if (tp && tp2) {
+        let tractorAngle = Math.atan2(tp2.y - tp.y, tp2.x - tp.x);
+
+        ctx.save(); ctx.translate(tp.x, tp.y - 18); ctx.rotate(tractorAngle);
+        if (isReverse) ctx.scale(-1, 1);
+        ctx.fillStyle = '#367C2B'; ctx.beginPath(); ctx.roundRect(-28, -18, 56, 22, 3); ctx.fill();
+        ctx.fillStyle = '#2d6a24'; ctx.fillRect(-8, -32, 28, 16);
+        ctx.fillStyle = 'rgba(150,220,255,0.6)'; ctx.fillRect(-5, -30, 22, 12);
+        ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(-18, 4, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(16, 4, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(-18, 4, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(16, 4, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1a1a1a'; ctx.fillRect(10, -38, 5, 10);
+        if (running) { const t = Date.now() / 400; ctx.fillStyle = `rgba(150,150,150,${0.2 + Math.sin(t) * 0.1})`; ctx.beginPath(); ctx.arc(12, -42 - Math.sin(t) * 4, 3, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = emsOn ? '#4ade80' : '#f87171'; ctx.fillRect(24, -16, 4, 8);
+        ctx.restore();
+      }
+
+      const cx = w - 60, cy = 50, r = 28;
+      ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#367C2B'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
+      const rad = angle * Math.PI / 180;
+      ctx.strokeStyle = Math.abs(angle) > 12 ? '#f87171' : Math.abs(angle) > 6 ? '#fbbf24' : '#4ade80';
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(-rad + Math.PI / 2) * (r - 4), cy + Math.sin(-rad + Math.PI / 2) * (r - 4)); ctx.stroke();
+      ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '9px IBM Plex Mono'; ctx.fillStyle = '#666'; ctx.textAlign = 'center'; ctx.fillText('TILT', cx, cy + r + 12);
+      
+      if (Date.now() < window.turningFlashUntil) {
+        ctx.font = 'bold 24px IBM Plex Mono';
+        ctx.fillStyle = '#FFDE00';
+        ctx.textAlign = 'center';
+        ctx.fillText('↩ TURNING', w/2, h/2);
+      }
+    }
+
+    /* ===== HELPER: Resize all canvases to fit container ===== */
+    function resizeCanvases() {
+      ['coverage-canvas', 'tractor-overlay-canvas', 'volt-canvas', 'rate-canvas', 'cost-canvas', 'terrain-canvas'].forEach(id => {
+        const el = document.getElementById(id); if (!el) return;
+        const wrap = el.parentElement; el.width = wrap.offsetWidth; el.height = wrap.offsetHeight;
+        const chart = id === 'volt-canvas' ? voltChart : id === 'rate-canvas' ? rateChart : id === 'cost-canvas' ? costChart : null;
+        if (chart) chart.resize();
+      });
+    }
+
+    /* ========== MAIN SIMULATION LOOP ==========
+       This is the heart of the simulation - runs every frame via requestAnimationFrame
+       Calculates:
+       1. Terrain physics (slope, speed, RPM)
+       2. Electrical system (voltage with/without EPM)
+       3. Application rates (seed/fert affected by voltage drop)
+       4. Economic costs:
+          - Material costs (actual seed/fert consumed)
+          - Crop yield loss penalty when application is off-target (3x multiplier)
+       5. Updates all UI elements and charts
+       
+       Parameter: ts = timestamp from requestAnimationFrame (milliseconds)
+       ========================================= */
+    function step(ts) {
+      /* Skip if paused, but keep requesting animation frames */
+      if (!running) { requestAnimationFrame(step); return; }
+      if (!lastTime) lastTime = ts;
+
+      /* Calculate delta time (time elapsed since last frame in seconds) */
+      const dt = (ts - lastTime) / 1000; lastTime = ts;
+      const dtEff = dt * simSpeed;
+
+      /* Get current physics state */
+      const angle = getAngle(dist),           /* Current slope angle */
+        speed = speedFromAngle(angle);    /* Speed (slows on slopes) */
+      const load = Math.round(55 + (Math.abs(angle) / MAX_ANGLE) * 35); /* Engine load percentage */
+      const rpm = rpmFromSpeed(speed, load);        /* Engine RPM */
+
+      /* EPM buffer dynamics: detect slope transitions and apply transient droop */
+      if (angle !== prevAngle) {
+        emsTransient = NOMINAL_V * EMS_DROOP_PCT * (Math.abs(angle - prevAngle) / MAX_ANGLE);
+        emsTransientTime = 0;
+        prevAngle = angle;
+      }
+      emsTransientTime += dtEff;
+      const emsDroop = emsTransient * Math.exp(-emsTransientTime / EMS_TAU);
+
+      /* Get electrical state */
+      const vNoEMS = voltNoEMS(angle),        /* Voltage without EPM (drops on slopes) */
+        vEMS = NOMINAL_V - emsDroop,       /* Voltage with EPM (brief droop then recovers) */
+        v = emsOn ? vEMS : vNoEMS;            /* Actual voltage based on EMS state */
+
+      /* Get application rates (impacted by voltage drop if no EMS) */
+      let voltError = (NOMINAL_V - vNoEMS) / NOMINAL_V;
+      let seedNoEMS = SEED_TARGET * (1 + voltError * 1.4 * Math.sin(dist * 0.25)) + (SEED_TARGET * voltError * 0.12);
+      let fertNoEMS = FERT_TARGET * (1 + voltError * 1.4 * Math.sin(dist * 0.25)) + (FERT_TARGET * voltError * 0.12);
+
+      /* ===== ECONOMIC MODEL: Real-world cost calculation =====
+         Implements accurate agricultural economic calculation including crop loss penalties */
+
+      /* 1. Implement width (realistic John Deere implement = 30 meters) */
+      const ANCHO_IMPLEMENTO = 30; // meters
+
+      /* 2. Calculate area covered in this time instant (dt)
+            Area (ha) = speed(m/s) × time(s) × width(m) / 10000(m²/ha) */
+      const areaRecorridaha = ((speed / 3.6) * dtEff * ANCHO_IMPLEMENTO) / 10000;
+      cumulAreaHa += areaRecorridaha;
+
+      /* 3. COST WITH EPM (Optimal operation)
+            When EMS is ON, it applies exactly the target rate (seed + fert)
+            Cost = (target_seed × seed_price + target_fert × fert_price) × area_hectares */
+      const seedEMS_kg = SEED_TARGET * areaRecorridaha;
+      const seedNoEMS_kg = seedNoEMS * areaRecorridaha;
+      const fertEMS_L = FERT_TARGET * areaRecorridaha;
+      const fertNoEMS_L = fertNoEMS * areaRecorridaha;
+
+      cumulSeedEMS_kg += seedEMS_kg;
+      cumulSeedNoEMS_kg += seedNoEMS_kg;
+      cumulFertEMS_L += fertEMS_L;
+      cumulFertNoEMS_L += fertNoEMS_L;
+
+      cumulCostSeedEMS += seedEMS_kg * SEED_PRICE;
+      cumulCostFertEMS += fertEMS_L * FERT_PRICE;
+
+      /* 4. COST WITHOUT EPM (Inefficient operation)
+            Without EPM, application is inaccurate due to voltage drop during slopes
+            costMaterial = (actual_seed × seed_price + actual_fert × fert_price) × area
+            
+            AGRONOMIC PENALTY: Over/under-application reduces crop yield
+            If application deviates from target, farmer loses 3x the input value in harvest potential
+            Example: $10 extra seed applied = $30 crop loss due to overcrowding/competition
+            
+            Yield Loss Penalty ONLY during under-application moments (when rateNoEMS < TARGET) */
+      let costMaterialSeedNoEMS = seedNoEMS_kg * SEED_PRICE;
+      let costMaterialFertNoEMS = fertNoEMS_L * FERT_PRICE;
+
+      let penalizacionSeed = seedNoEMS < SEED_TARGET ? (SEED_TARGET - seedNoEMS) * SEED_PRICE * areaRecorridaha * 2.5 : 0;
+      let penalizacionFert = fertNoEMS < FERT_TARGET ? (FERT_TARGET - fertNoEMS) * FERT_PRICE * areaRecorridaha * 2.5 : 0;
+
+      let overPenSeed = seedNoEMS > SEED_TARGET ? (seedNoEMS - SEED_TARGET) * SEED_PRICE * areaRecorridaha * 1.5 : 0;
+      let overPenFert = fertNoEMS > FERT_TARGET ? (fertNoEMS - FERT_TARGET) * FERT_PRICE * areaRecorridaha * 1.5 : 0;
+
+      cumulCostSeedNoEMS += costMaterialSeedNoEMS + penalizacionSeed + overPenSeed;
+      cumulCostFertNoEMS += costMaterialFertNoEMS + penalizacionFert + overPenFert;
+      /* ===== END ECONOMIC MODEL ===== */
+
+      /* Cost and savings display is selected by activeCostMode. */
+      const lbl = Math.round(dist) + 'm';
+
+      /* Update chart data arrays */
+      pushData(voltData.ems, vEMS, MAX_PTS); pushData(voltData.noems, parseFloat(vNoEMS.toFixed(2)), MAX_PTS); pushData(voltData.labels, lbl, MAX_PTS);
+      pushData(rateData.labels, lbl, MAX_PTS);
+      pushData(rateData.seed_ems, parseFloat(cumulSeedEMS_kg.toFixed(3)), MAX_PTS); pushData(rateData.seed_noems, parseFloat(cumulSeedNoEMS_kg.toFixed(3)), MAX_PTS);
+      pushData(rateData.fert_ems, parseFloat(cumulFertEMS_L.toFixed(3)), MAX_PTS); pushData(rateData.fert_noems, parseFloat(cumulFertNoEMS_L.toFixed(3)), MAX_PTS);
+      pushData(costData.labels, lbl, MAX_PTS);
+      pushData(costData.seed_ems, parseFloat(cumulCostSeedEMS.toFixed(3)), MAX_PTS); pushData(costData.seed_noems, parseFloat(cumulCostSeedNoEMS.toFixed(3)), MAX_PTS);
+      pushData(costData.fert_ems, parseFloat(cumulCostFertEMS.toFixed(3)), MAX_PTS); pushData(costData.fert_noems, parseFloat(cumulCostFertNoEMS.toFixed(3)), MAX_PTS);
+
+      /* Update chart display data */
+      voltChart.data.labels = voltData.labels; voltChart.data.datasets[0].data = voltData.noems; voltChart.data.datasets[1].data = voltData.ems;
+      voltChart.update('none');
+      updateModeDisplay();
+
+      /* Update terrain panel stats with color coding */
+      document.getElementById('s-speed').textContent = speed.toFixed(1) + ' km/h';
+      document.getElementById('s-speed').className = 'stat-val ' + (speed < 5 ? 'red' : speed < 7 ? 'yellow' : 'green');
+      document.getElementById('s-rpm').textContent = rpm;
+      document.getElementById('s-angle').textContent = angle + '°';
+      document.getElementById('s-angle').className = 'stat-val ' + (Math.abs(angle) > 12 ? 'red' : Math.abs(angle) > 5 ? 'yellow' : '');
+      document.getElementById('s-dist').textContent = Math.round(dist) + ' m';
+      document.getElementById('s-load').textContent = load + '%';
+
+      /* Update voltage panel badge with color coding */
+      const vShow = emsOn ? vEMS : vNoEMS;
+      const vPct = vShow / NOMINAL_V;
+      document.getElementById('volt-badge').textContent = vShow.toFixed(1) + ' V';
+      document.getElementById('volt-badge').style.color = vPct < 0.8 ? '#f87171' : '#4ade80';
+      document.getElementById('volt-badge').style.borderColor = vPct < 0.8 ? 'rgba(248,113,113,0.3)' : 'rgba(74,222,128,0.3)';
+      document.getElementById('volt-badge').style.background = vPct < 0.8 ? 'rgba(248,113,113,0.12)' : 'rgba(74,222,128,0.12)';
+
+      /* Update efficiency badge */
+      const eff = emsOn ? 100 : Math.round((v / NOMINAL_V) * 100);
+      document.getElementById('eff-badge').textContent = 'EFF ' + eff + '%';
+      document.getElementById('eff-badge').className = 'panel-badge ' + (eff < 80 ? 'badge-red' : eff < 95 ? 'badge-yellow' : 'badge-green');
+
+      /* Update coverage map and tanks */
+      const cov = document.getElementById('coverage-canvas');
+      const tr = document.getElementById('tractor-overlay-canvas');
+      if (cov && tr) drawCoverage(cov.getContext('2d'), tr.getContext('2d'), cov.width, cov.height, dist, dtEff, speed, seedNoEMS);
+      
+      const maxTank = SEED_TARGET * 1.8;
+      document.getElementById('tank-ems').style.height = Math.min(100, (cumulSeedEMS_kg / maxTank) * 100) + '%';
+      document.getElementById('tank-noems').style.height = Math.min(100, (cumulSeedNoEMS_kg / maxTank) * 100) + '%';
+      
+      document.getElementById('cons-ems').textContent = 'EPM: ' + cumulSeedEMS_kg.toFixed(2) + ' kg';
+      document.getElementById('cons-noems').textContent = 'NO EPM: ' + cumulSeedNoEMS_kg.toFixed(2) + ' kg';
+
+      /* SERPENTINE TERRAIN LOGIC */
+      const PASS_LENGTH = 100;
+      const passIndex = Math.floor(dist / PASS_LENGTH);
+      const posInPass = dist % PASS_LENGTH;
+      const isReverse = passIndex % 2 === 1;
+      
+      if (posInPass > 97 && !window.turningFlagged && dist < TOTAL_DIST - 5) {
+        window.turningFlashUntil = Date.now() + 500;
+        window.turningFlagged = true;
+      }
+      if (posInPass < 97) {
+        window.turningFlagged = false;
+      }
+      
+      document.getElementById('pass-indicator').textContent = 'PASS ' + Math.min(6, (passIndex + 1)) + '/6';
+      
+      document.getElementById('t-speed').textContent = speed.toFixed(1) + ' km/h';
+      document.getElementById('t-speed').className = 'stat-val ' + (speed < 5 ? 'red' : speed < 7 ? 'yellow' : 'green');
+      document.getElementById('t-rpm').textContent = rpm;
+      document.getElementById('t-angle').textContent = angle + '°';
+      document.getElementById('t-angle').className = 'stat-val ' + (Math.abs(angle) > 12 ? 'red' : Math.abs(angle) > 5 ? 'yellow' : '');
+      document.getElementById('t-dist').textContent = Math.round(dist) + ' m';
+      document.getElementById('t-load').textContent = load + '%';
+
+      const tc = document.getElementById('terrain-canvas');
+      if (tc) drawTerrain(tc.getContext('2d'), tc.width, tc.height, angle, passIndex, isReverse, posInPass);
+
+      /* Advance tractor position (speed * time * simSpeed factor for animation speed) */
+      dist += speed * dtEff;
+
+      /* Freeze and show final report when tractor reaches end of field */
+      if (dist >= TOTAL_DIST) {
+        dist = TOTAL_DIST;
+        running = false;
+        document.getElementById('run-btn').textContent = '▶ Run';
+        showResultsModal();
+      }
+
+      /* Request next animation frame to continue the loop */
+      requestAnimationFrame(step);
+    }
+
+    /* ========== EVENT LISTENERS ==========
+       Handle user interactions: EPM toggle, play/pause, restart, mode selection, resize
+       ========================================= */
+
+    /* EPM TOGGLE SWITCH - Turn Electronic Management System ON/OFF */
+    document.getElementById('ems-switch').addEventListener('change', function () {
+      emsOn = this.checked;
+      document.getElementById('ems-status-txt').textContent = emsOn ? 'ON' : 'OFF';
+      document.getElementById('ems-status-txt').className = 'ems-status ' + (emsOn ? 'ems-on' : 'ems-off');
+    });
+
+    /* SIMULATION SPEED SELECTOR */
+    document.getElementById('sim-speed-select').addEventListener('change', function () {
+      simSpeed = parseFloat(this.value);
+    });
+
+    /* PLAY/PAUSE BUTTON - Toggle simulation running state */
+    document.getElementById('run-btn').addEventListener('click', function () {
+      if (dist >= TOTAL_DIST) return;
+      running = !running;
+      this.textContent = running ? '⏸ Pause' : '▶ Run';
+      if (running) lastTime = null; /* Reset timer when resuming */
+    });
+
+    /* RESTART BUTTON - Reset simulation to beginning */
+    document.getElementById('restart-btn').addEventListener('click', function () {
+      resetSimulation();
+    });
+
+    /* COST MODE BUTTONS - Switch the active product comparison */
+    ['cost-mode-seed', 'cost-mode-fert'].forEach(id => {
+      document.getElementById(id).addEventListener('click', function () {
+        activeCostMode = id === 'cost-mode-seed' ? 'seed' : 'fert';
+        document.querySelectorAll('.mode-bar .mode-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        updateModeDisplay();
+      });
+    });
+
+    document.getElementById('modal-reset-btn').addEventListener('click', resetSimulation);
+
+    /* WINDOW RESIZE - Recalculate canvas sizes */
+    window.addEventListener('resize', () => {
+      resizeCanvases();
+    });
+
+    /* INITIALIZATION - Setup canvases and start simulation loop */
+    setTimeout(() => {
+      resizeCanvases();
+      requestAnimationFrame(step);
+    }, 100);
+    /* ========== END SIMULATION ========== */
+  </script>
+</body>
+
+</html>
